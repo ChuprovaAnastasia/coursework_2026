@@ -9,10 +9,12 @@
 #include <time.h>
 #include <string.h>
 #include <math.h>
+#include <windows.h>
+
 
 #define FIELD_SIZE 10
 #define WINDOW_SIZE 900
-
+int benchmark_mode = 0;
 #define SCREEN_MENU 0
 #define SCREEN_PLACEMENT 1
 #define SCREEN_DIFFICULTY 2
@@ -514,12 +516,14 @@ int make_shot(GameState* state, int x, int y) {
     if (hit) {
         state->enemy_field[x][y] = CELL_HIT;
         check_sunk(state, 0, x, y);
-        printf("PLAYER HIT at (%d, %d)!\n", x, y);
+        if (!benchmark_mode)
+            printf("PLAYER HIT at (%d, %d)!\n", x, y);
         return 1;
     }
     else {
         state->enemy_field[x][y] = CELL_MISS;
-        printf("PLAYER MISS at (%d, %d)\n", x, y);
+        if (!benchmark_mode)
+            printf("PLAYER MISS at (%d, %d)\n", x, y);
         return 0;
     }
 }
@@ -869,8 +873,85 @@ void mouse_callback(GLFWwindow* window, int button, int action, int mods) {
         memset(placed_ships, 0, sizeof(placed_ships));
     }
 }
+// High-resolution timer in seconds
+double get_time_seconds(void) {
+    LARGE_INTEGER frequency;
+    LARGE_INTEGER counter;
+
+    QueryPerformanceFrequency(&frequency);
+    QueryPerformanceCounter(&counter);
+
+    return (double)counter.QuadPart /
+        (double)frequency.QuadPart;
+}
+
+void benchmark_memory(void) {
+    printf("\n=== MEMORY BENCHMARK ===\n");
+
+    printf("CellType: %zu bytes\n", sizeof(CellType));
+    printf("Ship: %zu bytes\n", sizeof(Ship));
+    printf("AISmartMemory: %zu bytes\n", sizeof(AISmartMemory));
+    printf("GameState: %zu bytes\n", sizeof(GameState));
+
+    printf("========================\n");
+}
+
+void benchmark_shots(void) {
+    const int iterations = 10000;
+
+    srand(12345);
+    game_init_from_placement();
+
+    GameState initial_state = game;
+    GameState test_state;
+
+    int total_hits = 0;
+    int total_misses = 0;
+
+    benchmark_mode = 1;
+
+    double start = get_time_seconds();
+
+    for (int i = 0; i < iterations; i++) {
+        test_state = initial_state;
+
+        for (int x = 0; x < FIELD_SIZE; x++) {
+            for (int y = 0; y < FIELD_SIZE; y++) {
+                int result = make_shot(&test_state, x, y);
+
+                if (result == 1)
+                    total_hits++;
+
+                if (result == 0)
+                    total_misses++;
+            }
+        }
+    }
+
+    double end = get_time_seconds();
+
+    benchmark_mode = 0;
+
+    double elapsed = end - start;
+    int total_shots = iterations * FIELD_SIZE * FIELD_SIZE;
+
+    printf("\n=== SHOT BENCHMARK ===\n");
+    printf("Iterations: %d\n", iterations);
+    printf("Total shots: %d\n", total_shots);
+    printf("Total hits: %d\n", total_hits);
+    printf("Total misses: %d\n", total_misses);
+    printf("Total time: %.9f seconds\n", elapsed);
+    printf("Average time: %.3f ns/shot\n",
+        elapsed / total_shots * 1000000000.0);
+    printf("======================\n");
+}
 
 int main() {
+
+    benchmark_memory();
+    benchmark_shots();
+
+
     if (!glfwInit()) return -1;
     GLFWwindow* window = glfwCreateWindow(WINDOW_SIZE, WINDOW_SIZE, "Sea Battle", NULL, NULL);
     if (!window) return -1;
