@@ -10,6 +10,7 @@
 #include <string.h>
 #include <math.h>
 #include <windows.h>
+#include <stdint.h>
 
 
 #define FIELD_SIZE 10
@@ -42,7 +43,7 @@ typedef struct {
 } Ship;
 
 typedef struct {
-    int known_field[FIELD_SIZE][FIELD_SIZE];
+    uint8_t known_field[FIELD_SIZE][FIELD_SIZE];
     int last_hit_x, last_hit_y;
     int prev_hit_x, prev_hit_y;
     int direction_x, direction_y;
@@ -54,7 +55,7 @@ typedef struct {
 typedef struct {
     CellType player_field[FIELD_SIZE][FIELD_SIZE];
     CellType enemy_field[FIELD_SIZE][FIELD_SIZE];
-    int enemy_ship_index[FIELD_SIZE][FIELD_SIZE];
+    int8_t enemy_ship_index[FIELD_SIZE][FIELD_SIZE];
     Ship player_ships[10];
     int player_ships_count;
     Ship computer_ships[10];
