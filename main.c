@@ -1,5 +1,4 @@
-#define _CRT_SECURE_NO_WARNINGS
-#include <windows.h>
+﻿#define _CRT_SECURE_NO_WARNINGS
 #define GL_SILENCE_DEPRECATION
 #define STB_EASY_FONT_IMPLEMENTATION
 
@@ -62,7 +61,6 @@ typedef struct {
     int winner;
     int difficulty;
     AISmartMemory ai_memory;
-    int computer_ship_map[FIELD_SIZE][FIELD_SIZE]; //для оптимизации
 } GameState;
 
 GameState game;
@@ -372,18 +370,13 @@ void place_ship_on_field(CellType field[FIELD_SIZE][FIELD_SIZE], int x, int y, i
     }
 }
 
-void place_ships_auto(CellType field[FIELD_SIZE][FIELD_SIZE], Ship ships[10], int* ships_count, int ship_map[FIELD_SIZE][FIELD_SIZE]) {
+void place_ships_auto(CellType field[FIELD_SIZE][FIELD_SIZE], Ship ships[10], int* ships_count) {
     for (int i = 0; i < FIELD_SIZE; i++)
         for (int j = 0; j < FIELD_SIZE; j++)
             field[i][j] = CELL_EMPTY;
 
     int sizes[] = { 4, 3, 3, 2, 2, 2, 1, 1, 1, 1 };
     *ships_count = 10;
-    for (int i = 0; i < FIELD_SIZE; i++) {
-        for (int j = 0; j < FIELD_SIZE; j++) {
-            ship_map[i][j] = -1;
-        }
-    }
     for (int s = 0; s < 10; s++) {
         int size = sizes[s];
         int placed = 0;
@@ -399,11 +392,6 @@ void place_ships_auto(CellType field[FIELD_SIZE][FIELD_SIZE], Ship ships[10], in
                 ships[s].hits = 0;
                 ships[s].is_sunk = 0;
                 place_ship_on_field(field, x, y, size, horizontal);
-                for (int k = 0; k < size; k++) {
-                    int sx = x + (horizontal ? 0 : k);
-                    int sy = y + (horizontal ? k : 0);
-                    ship_map[sx][sy] = s; //записываем номер корабля
-                }
                 placed = 1;
             }
         }
@@ -511,10 +499,19 @@ int make_shot(GameState* state, int x, int y) {
         return 3;
     }
 
-    //опт!!!!!!!!!!!!!!!
-    int ship_index = state->computer_ship_map[x][y];
+    int hit = 0;
+    for (int i = 0; i < state->computer_ships_count; i++) {
+        Ship* ship = &state->computer_ships[i];
+        if (ship->is_sunk) continue;
+        for (int j = 0; j < ship->size; j++) {
+            int sx = ship->x + (ship->horizontal ? 0 : j);
+            int sy = ship->y + (ship->horizontal ? j : 0);
+            if (sx == x && sy == y) { hit = 1; break; }
+        }
+        if (hit) break;
+    }
 
-    if (ship_index != -1) {
+    if (hit) {
         state->enemy_field[x][y] = CELL_HIT;
         check_sunk(state, 0, x, y);
         printf("PLAYER HIT at (%d, %d)!\n", x, y);
@@ -738,7 +735,7 @@ void game_init_from_placement() {
     game.ai_memory.direction_y = 0;
     game.ai_memory.queue_count = 0;
 
-    place_ships_auto(game.enemy_field, game.computer_ships, &game.computer_ships_count, game.computer_ship_map);
+    place_ships_auto(game.enemy_field, game.computer_ships, &game.computer_ships_count);
     for (int i = 0; i < FIELD_SIZE; i++)
         for (int j = 0; j < FIELD_SIZE; j++) {
             if (game.enemy_field[i][j] == CELL_SHIP)
@@ -872,38 +869,8 @@ void mouse_callback(GLFWwindow* window, int button, int action, int mods) {
         memset(placed_ships, 0, sizeof(placed_ships));
     }
 }
-void run_benchmark() {
-    LARGE_INTEGER frequency, start, end;
-    QueryPerformanceFrequency(&frequency);
 
-    printf("--- Starting Benchmark ---\n");
-
-    
-    memset(&game, 0, sizeof(GameState));
-    place_ships_auto(game.enemy_field, game.computer_ships, &game.computer_ships_count, game.computer_ship_map);
-
-    
-    for (int i = 0; i < 10; i++)
-        for (int j = 0; j < 10; j++)
-            game.enemy_field[i][j] = CELL_EMPTY;
-
-    QueryPerformanceCounter(&start);
-
-    
-    for (int i = 0; i < 10000; i++) {
-        int x = rand() % 10;
-        int y = rand() % 10;
-        make_shot(&game, x, y);
-    }
-
-    QueryPerformanceCounter(&end);
-
-    double time_spent = (double)(end.QuadPart - start.QuadPart) / frequency.QuadPart;
-    printf("10000 shots took: %.6f seconds\n", time_spent);
-    printf("--- Benchmark Finished ---\n\n");
-}
 int main() {
-    run_benchmark();
     if (!glfwInit()) return -1;
     GLFWwindow* window = glfwCreateWindow(WINDOW_SIZE, WINDOW_SIZE, "Sea Battle", NULL, NULL);
     if (!window) return -1;
