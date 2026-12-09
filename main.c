@@ -54,6 +54,7 @@ typedef struct {
 typedef struct {
     CellType player_field[FIELD_SIZE][FIELD_SIZE];
     CellType enemy_field[FIELD_SIZE][FIELD_SIZE];
+    int enemy_ship_index[FIELD_SIZE][FIELD_SIZE];
     Ship player_ships[10];
     int player_ships_count;
     Ship computer_ships[10];
@@ -497,33 +498,31 @@ int check_win(GameState* state) {
 }
 
 int make_shot(GameState* state, int x, int y) {
-    if (state->enemy_field[x][y] != CELL_EMPTY && state->enemy_field[x][y] != CELL_SHIP) {
+    if (state->enemy_field[x][y] != CELL_EMPTY &&
+        state->enemy_field[x][y] != CELL_SHIP) {
         return 3;
     }
 
-    int hit = 0;
-    for (int i = 0; i < state->computer_ships_count; i++) {
-        Ship* ship = &state->computer_ships[i];
-        if (ship->is_sunk) continue;
-        for (int j = 0; j < ship->size; j++) {
-            int sx = ship->x + (ship->horizontal ? 0 : j);
-            int sy = ship->y + (ship->horizontal ? j : 0);
-            if (sx == x && sy == y) { hit = 1; break; }
-        }
-        if (hit) break;
-    }
+    int index = state->enemy_ship_index[x][y];
 
-    if (hit) {
+    if (index >= 0 &&
+        !state->computer_ships[index].is_sunk) {
+
         state->enemy_field[x][y] = CELL_HIT;
+
         check_sunk(state, 0, x, y);
+
         if (!benchmark_mode)
             printf("PLAYER HIT at (%d, %d)!\n", x, y);
+
         return 1;
     }
     else {
         state->enemy_field[x][y] = CELL_MISS;
+
         if (!benchmark_mode)
             printf("PLAYER MISS at (%d, %d)\n", x, y);
+
         return 0;
     }
 }
@@ -740,6 +739,22 @@ void game_init_from_placement() {
     game.ai_memory.queue_count = 0;
 
     place_ships_auto(game.enemy_field, game.computer_ships, &game.computer_ships_count);
+    for (int x = 0; x < FIELD_SIZE; x++) {
+        for (int y = 0; y < FIELD_SIZE; y++) {
+            game.enemy_ship_index[x][y] = -1;
+        }
+    }
+
+    for (int i = 0; i < game.computer_ships_count; i++) {
+        Ship* ship = &game.computer_ships[i];
+
+        for (int j = 0; j < ship->size; j++) {
+            int sx = ship->x + (ship->horizontal ? 0 : j);
+            int sy = ship->y + (ship->horizontal ? j : 0);
+
+            game.enemy_ship_index[sx][sy] = i;
+        }
+    }
     for (int i = 0; i < FIELD_SIZE; i++)
         for (int j = 0; j < FIELD_SIZE; j++) {
             if (game.enemy_field[i][j] == CELL_SHIP)
